@@ -8,6 +8,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
@@ -28,6 +32,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -78,7 +83,12 @@ fun MomeApp(viewModel: AuthViewModel) {
             onRegister = viewModel::register,
             onBack = viewModel::openLogin
         )
-        AuthScreen.HOME -> MainTabs(email = state.signedInEmail, busy = state.busy, onLogout = viewModel::logout)
+        AuthScreen.HOME -> MainTabs(
+            profile = state.profile,
+            email = state.signedInEmail,
+            busy = state.busy,
+            onLogout = viewModel::logout
+        )
     }
 }
 
@@ -177,7 +187,7 @@ private val tabs = listOf(MainTab("Transactions"), MainTab("Goals"), MainTab("Bu
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MainTabs(email: String, busy: Boolean, onLogout: () -> Unit) {
+private fun MainTabs(profile: com.example.memosproject.data.AuthProfile?, email: String, busy: Boolean, onLogout: () -> Unit) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var profileDialog by remember { mutableStateOf(false) }
     val goalsViewModel = rememberGoalsViewModel()
@@ -235,9 +245,46 @@ private fun MainTabs(email: String, busy: Boolean, onLogout: () -> Unit) {
         AlertDialog(
             onDismissRequest = { profileDialog = false },
             title = { Text("Profil") },
-            text = { Text("Gmail: ${email.ifBlank { "Akun aktif" }}\n\nPengaturan profil akan dikembangkan berikutnya.") },
+            text = {
+                val username = profile?.username?.takeIf(String::isNotBlank) ?: "Pengguna MOME"
+                val initials = username.trim().split(Regex("\\s+")).mapNotNull { it.firstOrNull()?.uppercase() }
+                    .take(2).joinToString("").ifBlank { "M" }
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Box(
+                            modifier = Modifier.size(56.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(initials, color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                style = MaterialTheme.typography.titleLarge)
+                        }
+                        Column {
+                            Text(username, style = MaterialTheme.typography.titleMedium)
+                            Text("Profil MOME", style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.surfaceVariant
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Email", style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(profile?.email ?: email.ifBlank { "Email tidak tersedia" },
+                                style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                    if (busy) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Text("Sedang keluar…", style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            },
             confirmButton = {
-                Button(onClick = { profileDialog = false; onLogout() }, enabled = !busy) { Text("Logout") }
+                Button(onClick = onLogout, enabled = !busy) { Text(if (busy) "Memproses…" else "Logout") }
             },
             dismissButton = { TextButton(onClick = { profileDialog = false }) { Text("Tutup") } }
         )

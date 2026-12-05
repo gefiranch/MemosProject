@@ -7,6 +7,13 @@ import io.github.jan.supabase.auth.status.SessionStatus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+
+data class AuthProfile(
+    val username: String?,
+    val email: String?
+)
 
 /** Email/password authentication without any OTP or email-verification screen. */
 class AuthRepository(private val supabase: SupabaseClient) {
@@ -31,6 +38,14 @@ class AuthRepository(private val supabase: SupabaseClient) {
     fun hasSession(): Boolean = supabase.auth.currentSessionOrNull() != null
 
     fun currentEmail(): String? = supabase.auth.currentUserOrNull()?.email
+
+    /** Read the signed-in user's public auth fields from the current Supabase session. */
+    fun currentProfile(): AuthProfile? {
+        val user = supabase.auth.currentUserOrNull() ?: return null
+        val username = user.userMetadata?.get("username")?.jsonPrimitive?.contentOrNull
+            ?.trim()?.takeIf(String::isNotEmpty)
+        return AuthProfile(username = username, email = user.email)
+    }
 
     suspend fun logout() {
         supabase.auth.signOut()

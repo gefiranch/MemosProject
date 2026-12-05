@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.memosproject.data.AuthRepository
+import com.example.memosproject.data.AuthProfile
 import com.example.memosproject.data.SupabaseProvider
 import io.github.jan.supabase.auth.status.SessionStatus
 import kotlinx.coroutines.CancellationException
@@ -20,7 +21,8 @@ data class AuthUiState(
     val screen: AuthScreen = AuthScreen.LOADING,
     val busy: Boolean = false,
     val message: String? = null,
-    val signedInEmail: String = ""
+    val signedInEmail: String = "",
+    val profile: AuthProfile? = null
 )
 
 class AuthViewModel(private val repository: AuthRepository?) : ViewModel() {
@@ -40,6 +42,7 @@ class AuthViewModel(private val repository: AuthRepository?) : ViewModel() {
                                 it.copy(
                                     screen = AuthScreen.HOME,
                                     signedInEmail = repository.currentEmail().orEmpty(),
+                                    profile = repository.currentProfile(),
                                     busy = false,
                                     message = null
                                 )
@@ -48,14 +51,15 @@ class AuthViewModel(private val repository: AuthRepository?) : ViewModel() {
                         is SessionStatus.NotAuthenticated -> {
                             _uiState.update {
                                 if (it.screen == AuthScreen.LOADING || it.screen == AuthScreen.HOME)
-                                    it.copy(screen = AuthScreen.LOGIN, busy = false, signedInEmail = "")
+                                    it.copy(screen = AuthScreen.LOGIN, busy = false, signedInEmail = "", profile = null)
                                 else it
                             }
                         }
                         is SessionStatus.RefreshFailure -> {
                             _uiState.update {
                                 it.copy(screen = AuthScreen.LOGIN, busy = false,
-                                    signedInEmail = "", message = "Sesi berakhir. Silakan login kembali.")
+                                    signedInEmail = "", profile = null,
+                                    message = "Sesi berakhir. Silakan login kembali.")
                             }
                         }
                     }
@@ -87,7 +91,7 @@ class AuthViewModel(private val repository: AuthRepository?) : ViewModel() {
                 if (repo.hasSession()) {
                     _uiState.update {
                         it.copy(screen = AuthScreen.HOME,
-                            signedInEmail = repo.currentEmail() ?: e, message = null)
+                            signedInEmail = repo.currentEmail() ?: e, profile = repo.currentProfile(), message = null)
                     }
                 } else {
                     _uiState.update {
@@ -128,7 +132,8 @@ class AuthViewModel(private val repository: AuthRepository?) : ViewModel() {
                 val repo = requireNotNull(repository)
                 if (repo.hasSession()) {
                     _uiState.update {
-                        it.copy(screen = AuthScreen.HOME, signedInEmail = repo.currentEmail() ?: e)
+                        it.copy(screen = AuthScreen.HOME, signedInEmail = repo.currentEmail() ?: e,
+                            profile = repo.currentProfile())
                     }
                 }
             },
@@ -146,7 +151,7 @@ class AuthViewModel(private val repository: AuthRepository?) : ViewModel() {
     fun logout() {
         runAction(onSuccess = {
             _uiState.update {
-                it.copy(screen = AuthScreen.LOGIN, signedInEmail = "", message = null)
+                it.copy(screen = AuthScreen.LOGIN, signedInEmail = "", profile = null, message = null)
             }
         }) { requireNotNull(repository).logout() }
     }
